@@ -69,3 +69,4 @@ YouTube公式サイトを開かずに、通常動画・ショート・再生キ�
 
 - このアプリはネットワークフィルタリングやサイトブロックを回避するプロキシ機能は備えていません。
 - 学校・職場等のネットワーク側で `youtube.com` / `youtube-nocookie.com` ドメイン自体が遮断されている場合、YouTube動画は再生できません。その場合は「ローカル・MP4」機能をご利用ください。
+https://aiatayu1122.github.io/YouTubeYouTube/
