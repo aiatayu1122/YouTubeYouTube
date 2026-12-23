@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>TubeQueue — ハイブリッド動画・ショート・キュープレイヤー</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ff4757'/%3E%3Cpath d='M12 9.5l11 6.5-11 6.5V9.5z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <!-- file:// 起動時バナー -->
+  <div id="protocol-banner" class="protocol-banner hidden" role="alert">
+    <div class="protocol-banner-text">
+      <strong>お知らせ：</strong>現在 <code>file://</code> で開いています。YouTube埋め込みを安定再生するには
+      <code>start.bat</code> からローカルサーバー経由で起動してください（ローカル動画や直接MP4 URLはこのまま再生できます）。
+    </div>
+    <button id="protocol-banner-close" class="icon-btn" type="button" aria-label="閉じる" title="閉じる">✕</button>
+  </div>
+
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <div class="header-left">
+      <button id="sidebar-toggle" class="icon-btn" type="button" aria-label="メニュー切替" title="メニュー">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M3 6h18M3 12h18M3 18h18"/>
+        </svg>
+      </button>
+      <a href="#" id="brand-link" class="brand" title="ホームへ戻る">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M8 5.5v13l11-6.5L8 5.5z"/></svg>
+        </span>
+        <span class="brand-name">Tube<span>Queue</span></span>
+      </a>
+    </div>
+
+    <form id="omni-form" class="omni-form" autocomplete="off">
+      <div class="omni-input-wrap">
+        <svg class="omni-search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="M20 20l-3.5-3.5"/>
+        </svg>
+        <input
+          id="omni-input"
+          type="text"
+          placeholder="検索キーワード、YouTube URL / Shorts URL、動画ID、MP4 URLを入力..."
+          aria-label="検索またはURL入力"
+        >
+        <button id="omni-clear" class="omni-clear hidden" type="button" aria-label="入力をクリア" title="クリア">✕</button>
+      </div>
+      <select id="omni-mode" class="omni-mode" title="検索種別">
+        <option value="all">すべて</option>
+        <option value="video">動画</option>
+        <option value="shorts">ショート</option>
+      </select>
+      <button id="omni-submit" class="btn btn-primary" type="submit">検索 / 追加</button>
+    </form>
+
+    <div class="header-right">
+      <button id="open-add-modal" class="btn btn-secondary" type="button">
+        <span aria-hidden="true">＋</span>
+        <span class="btn-label">動画を追加</span>
+      </button>
+      <button id="theme-toggle" class="icon-btn" type="button" aria-label="テーマ切替" title="テーマ切替">
+        <svg id="theme-icon-dark" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+        <svg id="theme-icon-light" class="hidden" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+      </button>
+      <button id="open-settings-modal" class="icon-btn" type="button" aria-label="設定" title="設定">
+        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 本体レイアウト -->
+  <div id="app-body" class="app-body">
+    <!-- 左サイドバー -->
+    <aside id="sidebar" class="sidebar" aria-label="ナビゲーション">
+      <nav class="nav-group">
+        <button class="nav-item active" data-view="home" type="button">
+          <span class="nav-icon">🏠</span>
+          <span class="nav-label">ホーム</span>
+        </button>
+        <button class="nav-item" data-view="watch" type="button">
+          <span class="nav-icon">▶️</span>
+          <span class="nav-label">再生中</span>
+          <span id="nav-playing-dot" class="playing-dot hidden" aria-hidden="true"></span>
+        </button>
+        <button class="nav-item" data-view="shorts" type="button">
+          <span class="nav-icon">📱</span>
+          <span class="nav-label">ショート</span>
+          <span id="nav-shorts-count" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="queue" type="button">
+          <span class="nav-icon">📋</span>
+          <span class="nav-label">再生キュー</span>
+          <span id="nav-queue-count" class="nav-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="nav-divider"></div>
+
+      <nav class="nav-group">
+        <button class="nav-item" data-view="subscriptions" type="button">
+          <span class="nav-icon">📺</span>
+          <span class="nav-label">登録チャンネル</span>
+          <span id="nav-subs-count" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="favorites" type="button">
+          <span class="nav-icon">⭐</span>
+          <span class="nav-label">お気に入り</span>
+          <span id="nav-fav-count" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-view="history" type="button">
+          <span class="nav-icon">🕒</span>
+          <span class="nav-label">視聴履歴</span>
+        </button>
+        <button class="nav-item" data-view="local" type="button">
+          <span class="nav-icon">💾</span>
+          <span class="nav-label">ローカル・MP4</span>
+        </button>
+      </nav>
+
+      <div class="nav-divider"></div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">
+          <span>登録チャンネル</span>
+          <button id="sidebar-open-subs" class="text-btn" type="button" title="登録チャンネル一覧を開く">一覧</button>
+        </div>
+        <div id="sidebar-subscriptions" class="sidebar-subscriptions"></div>
+      </div>
+
+      <div class="nav-divider"></div>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">
+          <span>保存済みプレイリスト</span>
+          <button id="sidebar-save-queue" class="text-btn" type="button" title="現在のキューを保存">＋保存</button>
+        </div>
+        <div id="sidebar-playlists" class="sidebar-playlists"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="api-status-row">
+          <span id="sidebar-api-dot" class="status-dot"></span>
+          <span id="sidebar-api-text">YouTube API未設定</span>
+        </div>
+        <div class="sidebar-hint">ショートカット: Space / Shift+N / Shift+P</div>
+      </div>
+    </aside>
+
+    <!-- メイン領域 -->
+    <main id="main-content" class="main-content">
+      <!-- 統合プレイヤーシェル（単一DOMのままCSSクラスでモード切替） -->
+      <section id="player-shell" class="player-shell mode-hidden" aria-label="動画プレイヤー">
+        <div class="player-main-col">
+          <!-- ミニプレイヤー用ヘッダー -->
+          <div id="mini-header" class="mini-header">
+            <div class="mini-title" id="mini-title">再生中の動画</div>
+            <div class="mini-controls">
+              <button id="mini-prev-btn" class="mini-btn" type="button" title="前の動画">⏮</button>
+              <button id="mini-next-btn" class="mini-btn" type="button" title="次の動画">⏭</button>
+              <button id="mini-expand-btn" class="mini-btn" type="button" title="プレイヤーを拡大">⤢</button>
+              <button id="mini-close-btn" class="mini-btn" type="button" title="停止して閉じる">✕</button>
+            </div>
+          </div>
+
+          <!-- 動画ステージ（iframeとvideoを排他表示） -->
+          <div id="player-stage" class="player-stage">
+            <div id="yt-player-container" class="player-surface hidden">
+              <div id="yt-player-mount"></div>
+            </div>
+            <iframe
+              id="yt-fallback-iframe"
+              class="player-surface hidden"
+              title="YouTube 埋め込みプレイヤー"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+              referrerpolicy="strict-origin-when-cross-origin"
+            ></iframe>
+            <video id="html5-player" class="player-surface hidden" controls playsinline preload="metadata"></video>
+
+            <!-- ミュート検知時の解除バナー -->
+            <button id="unmute-banner" class="unmute-banner hidden" type="button">
+              🔇 音声がミュートになっています — ここをクリックして音を出す
+            </button>
+
+            <!-- 読み込みエラーオーバーレイ -->
+            <div id="player-error-overlay" class="player-error-overlay hidden">
+              <div class="error-card">
+                <div class="error-icon">⚠️</div>
+                <h3 id="player-error-title">動画を再生できませんでした</h3>
+                <p id="player-error-desc">ネットワーク制限や埋め込み禁止設定により、この動画を表示できない可能性があります。</p>
+                <div class="error-actions">
+                  <button id="error-retry-btn" class="btn btn-secondary" type="button">再試行</button>
+                  <button id="error-next-btn" class="btn btn-primary" type="button">次のキューへスキップ</button>
+                  <a id="error-open-ext" class="btn btn-ghost" href="#" target="_blank" rel="noopener noreferrer">元URLを開く</a>
+                </div>
+              </div>
+            </div>
+
+            <!-- ショート専用オーバーレイ（ステージ下部） -->
+            <div id="shorts-overlay" class="shorts-overlay">
+              <div class="shorts-meta">
+                <div class="shorts-badges">
+                  <span id="shorts-source-badge" class="badge">YouTube</span>
+                  <span id="shorts-counter" class="badge badge-dark">1 / 1</span>
+                </div>
+                <h2 id="shorts-title" class="shorts-title">ショート動画</h2>
+                <p id="shorts-channel" class="shorts-channel"></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 通常再生時 情報・操作バー -->
+          <div id="watch-info-bar" class="watch-info-bar">
+            <div class="watch-title-row">
+              <div>
+                <h1 id="watch-title" class="watch-title">動画を選択してください</h1>
+                <div class="watch-meta-row">
+                  <span id="watch-channel" class="watch-channel"></span>
+                  <button id="watch-sub-btn" class="btn btn-secondary btn-xs" type="button">＋ チャンネル登録</button>
+                  <span id="watch-source-badge" class="badge"></span>
+                  <span id="watch-type-badge" class="badge badge-accent hidden">ショート</span>
+                  <span id="watch-duration-badge" class="badge badge-subtle hidden"></span>
+                </div>
+              </div>
+            </div>
+            <div class="watch-actions">
+              <button id="watch-prev-btn" class="btn btn-ghost btn-sm" type="button" title="前の動画 (Shift+P)">⏮ 前へ</button>
+              <button id="watch-next-btn" class="btn btn-ghost btn-sm" type="button" title="次の動画 (Shift+N)">次へ ⏭</button>
+              <div class="volume-control" title="音量調整 (Mでミュート)">
+                <button id="watch-mute-btn" class="btn btn-secondary btn-sm" type="button" aria-label="ミュート切替">🔊</button>
+                <input id="watch-volume-slider" class="volume-slider" type="range" min="0" max="100" value="100" aria-label="音量">
+              </div>
+              <button id="watch-audio-test-btn" class="btn btn-ghost btn-sm" type="button" title="このブラウザで音が出るかテスト">🔔 音テスト</button>
+              <button id="watch-direct-iframe-btn" class="btn btn-ghost btn-sm" type="button" title="直接埋め込みプレイヤーへ切替">📺 直接埋め込み</button>
+              <button id="watch-fav-btn" class="btn btn-secondary btn-sm" type="button">☆ お気に入り</button>
+              <button id="watch-add-queue-btn" class="btn btn-secondary btn-sm" type="button">＋ キューに追加</button>
+              <button id="watch-autoplay-btn" class="btn btn-secondary btn-sm" type="button">自動連続: ON</button>
+              <button id="watch-toggle-short-btn" class="btn btn-ghost btn-sm" type="button">📱 ショート枠で開く</button>
+              <button id="watch-theater-btn" class="btn btn-ghost btn-sm" type="button" title="シアターモード (T)">↔ シアター</button>
+              <button id="watch-copy-url-btn" class="btn btn-ghost btn-sm" type="button">🔗 URLコピー</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ショート専用 右アクションレール -->
+        <div id="shorts-action-rail" class="shorts-action-rail">
+          <button id="shorts-prev-btn" class="rail-btn" type="button" title="前のショート (↑)">
+            <span class="rail-icon">↑</span>
+            <span class="rail-label">前へ</span>
+          </button>
+          <button id="shorts-next-btn" class="rail-btn" type="button" title="次のショート (↓)">
+            <span class="rail-icon">↓</span>
+            <span class="rail-label">次へ</span>
+          </button>
+          <button id="shorts-fav-btn" class="rail-btn" type="button" title="お気に入り">
+            <span class="rail-icon" id="shorts-fav-icon">☆</span>
+            <span class="rail-label">お気に入り</span>
+          </button>
+          <button id="shorts-mute-btn" class="rail-btn" type="button" title="ミュート切替 (M)">
+            <span class="rail-icon" id="shorts-mute-icon">🔊</span>
+            <span class="rail-label" id="shorts-mute-label">音声ON</span>
+          </button>
+          <button id="shorts-sub-btn" class="rail-btn" type="button" title="チャンネル登録切替">
+            <span class="rail-icon" id="shorts-sub-icon">📺</span>
+            <span class="rail-label" id="shorts-sub-label">登録済み</span>
+          </button>
+          <button id="shorts-queue-btn" class="rail-btn" type="button" title="キューに追加">
+            <span class="rail-icon">＋</span>
+            <span class="rail-label">キュー</span>
+          </button>
+          <button id="shorts-playnext-btn" class="rail-btn" type="button" title="次に再生">
+            <span class="rail-icon">⏭</span>
+            <span class="rail-label">次に再生</span>
+          </button>
+          <button id="shorts-autoadvance-btn" class="rail-btn" type="button" title="終了時動作切替">
+            <span class="rail-icon" id="shorts-autoadvance-icon">🔁</span>
+            <span class="rail-label" id="shorts-autoadvance-label">ループ</span>
+          </button>
+          <button id="shorts-open-watch-btn" class="rail-btn" type="button" title="通常画面で開く">
+            <span class="rail-icon">⤢</span>
+            <span class="rail-label">通常再生</span>
+          </button>
+        </div>
+
+        <!-- 通常再生時 右側ライブキューパネル -->
+        <aside id="watch-queue-panel" class="watch-queue-panel" aria-label="再生キュー">
+          <div class="queue-panel-header">
+            <div>
+              <h2>再生キュー</h2>
+              <span id="watch-queue-subtitle" class="muted">0件</span>
+            </div>
+            <div class="queue-panel-tools">
+              <button id="wq-shuffle-btn" class="icon-btn-sm" type="button" title="シャッフル">🔀</button>
+              <button id="wq-repeat-btn" class="icon-btn-sm" type="button" title="リピート切替">➡️</button>
+              <button id="wq-save-btn" class="icon-btn-sm" type="button" title="プレイリストとして保存">💾</button>
+              <button id="wq-clear-btn" class="icon-btn-sm" type="button" title="キューを全消去">🗑</button>
+            </div>
+          </div>
+          <div id="watch-queue-list" class="queue-list"></div>
+        </aside>
+      </section>
+
+      <!-- ショート空状態ビュー -->
+      <section id="view-shorts-empty" class="view-panel hidden">
+        <div class="empty-state-box">
+          <div class="empty-emoji">📱</div>
+          <h2>ショート動画がまだありません</h2>
+          <p>YouTubeのShorts URLや、縦型のローカル動画（MP4/WebM等）を追加するとここに縦画面で表示されます。</p>
+          <div class="empty-actions">
+            <button id="shorts-empty-add" class="btn btn-primary" type="button">＋ 動画を追加</button>
+            <button id="shorts-empty-restore" class="btn btn-secondary" type="button">サンプル動画を復元</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ホームビュー -->
+      <section id="view-home" class="view-panel">
+        <!-- 検索結果セクション -->
+        <div id="search-results-section" class="content-section hidden">
+          <div class="section-header">
+            <div>
+              <h2 id="search-results-title">検索結果</h2>
+              <p id="search-results-meta" class="muted"></p>
+            </div>
+            <div class="section-header-actions">
+              <button id="search-open-settings" class="btn btn-secondary btn-sm hidden" type="button">APIキーを設定</button>
+              <button id="search-clear-btn" class="btn btn-ghost btn-sm" type="button">検索を閉じる</button>
+            </div>
+          </div>
+          <div id="search-results-grid" class="video-grid"></div>
+        </div>
+
+        <!-- クイックアクション＆フィルタ -->
+        <div class="home-toolbar">
+          <div class="filter-chips" id="home-filter-chips" role="tablist" aria-label="動画フィルタ">
+            <button class="chip active" data-filter="all" type="button">すべて</button>
+            <button class="chip" data-filter="video" type="button">通常動画</button>
+            <button class="chip" data-filter="shorts" type="button">ショート</button>
+            <button class="chip" data-filter="youtube" type="button">YouTube</button>
+            <button class="chip" data-filter="local_direct" type="button">ローカル・MP4</button>
+          </div>
+          <div class="home-toolbar-right">
+            <select id="home-channel-filter" class="channel-select" aria-label="チャンネルで絞り込み">
+              <option value="all">すべてのチャンネル</option>
+            </select>
+            <button id="home-quick-local" class="btn btn-secondary btn-sm" type="button">📂 ローカル動画を開く</button>
+            <button id="home-add-all-queue" class="btn btn-ghost btn-sm" type="button">表示中をすべてキューへ</button>
+          </div>
+        </div>
+
+        <div class="hero-note">
+          <div>
+            <strong>ハイブリッド再生対応：</strong>
+            YouTube動画はプライバシー強化埋め込み（<code>youtube-nocookie.com</code>）で、
+            ローカル動画・直接MP4 URLはYouTubeに一切依存せずブラウザ上で直接再生できます。
+          </div>
+        </div>
+
+        <!-- ライブラリグリッド -->
+        <div class="content-section">
+          <div class="section-header">
+            <h2 id="library-heading">ライブラリ</h2>
+            <span id="library-count" class="muted">0本</span>
+          </div>
+          <div id="library-grid" class="video-grid"></div>
+        </div>
+      </section>
+
+      <!-- キュー管理ビュー -->
+      <section id="view-queue" class="view-panel hidden">
+        <div class="section-header">
+          <div>
+            <h2>再生キュー</h2>
+            <p id="queue-view-meta" class="muted">0件の動画が並んでいます</p>
+          </div>
+          <div class="section-header-actions">
+            <button id="qv-play-first-btn" class="btn btn-primary btn-sm" type="button">▶ 先頭から再生</button>
+            <button id="qv-shuffle-btn" class="btn btn-secondary btn-sm" type="button">🔀 シャッフル</button>
+            <button id="qv-repeat-btn" class="btn btn-secondary btn-sm" type="button">リピート: オフ</button>
+            <button id="qv-save-playlist-btn" class="btn btn-secondary btn-sm" type="button">💾 プレイリスト保存</button>
+            <button id="qv-clear-btn" class="btn btn-danger-ghost btn-sm" type="button">全消去</button>
+          </div>
+        </div>
+
+        <div class="queue-page-grid">
+          <div class="queue-page-main">
+            <div id="queue-page-list" class="queue-list queue-list-large"></div>
+          </div>
+          <aside class="queue-page-side">
+            <div class="side-card">
+              <h3>保存済みプレイリスト</h3>
+              <div id="queue-playlists-list" class="saved-playlists-list"></div>
+            </div>
+            <div class="side-card">
+              <h3>ライブラリから素早く追加</h3>
+              <div id="queue-suggestions-list" class="suggestions-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- 登録チャンネルビュー -->
+      <section id="view-subscriptions" class="view-panel hidden">
+        <div class="section-header">
+          <div>
+            <h2>登録チャンネル</h2>
+            <p id="subs-meta" class="muted">0チャンネル登録済み</p>
+          </div>
+          <div class="section-header-actions">
+            <input id="subs-search-input" class="subs-search-input" type="search" placeholder="チャンネル名を検索...">
+            <button id="subs-subscribe-all-btn" class="btn btn-secondary btn-sm" type="button">すべて登録</button>
+          </div>
+        </div>
+        <div id="subscriptions-grid" class="subs-grid"></div>
+      </section>
+
+      <!-- お気に入りビュー -->
+      <section id="view-favorites" class="view-panel hidden">
+        <div class="section-header">
+          <div>
+            <h2>お気に入り</h2>
+            <p id="favorites-meta" class="muted">0本</p>
+          </div>
+          <button id="favorites-queue-all" class="btn btn-secondary btn-sm" type="button">すべてキューに追加</button>
+        </div>
+        <div id="favorites-grid" class="video-grid"></div>
+      </section>
+
+      <!-- 視聴履歴ビュー -->
+      <section id="view-history" class="view-panel hidden">
+        <div class="section-header">
+          <div>
+            <h2>視聴履歴</h2>
+            <p id="history-meta" class="muted">0件</p>
+          </div>
+          <button id="history-clear-btn" class="btn btn-danger-ghost btn-sm" type="button">履歴をクリア</button>
+        </div>
+        <div id="history-list" class="history-list"></div>
+      </section>
+
+      <!-- ローカル・MP4ビュー -->
+      <section id="view-local" class="view-panel hidden">
+        <div class="section-header">
+          <div>
+            <h2>ローカル動画・直接MP4 URL</h2>
+            <p class="muted">YouTubeドメインに依存せず、ネットワーク制限の影響を受けずに再生・キュー管理できます。</p>
+          </div>
+        </div>
+
+        <div id="local-dropzone" class="dropzone" tabindex="0" role="button" aria-label="ローカル動画を追加">
+          <input id="local-file-input" type="file" accept="video/*" multiple hidden>
+          <div class="dropzone-icon">🎬</div>
+          <div class="dropzone-title">ここに動画ファイルをドラッグ＆ドロップ</div>
+          <div class="dropzone-desc">またはクリックしてファイルを選択（MP4 / WebM / MOV / OGG など複数可）</div>
+          <div class="dropzone-sub">縦長動画は自動的に「ショート」へ分類され、サムネイルも自動生成されます。</div>
+        </div>
+
+        <div class="content-section">
+          <div class="section-header">
+            <h3>直接MP4 / WebM URLを追加</h3>
+          </div>
+          <form id="direct-url-form" class="inline-form">
+            <input id="direct-url-input" type="url" placeholder="https://example.com/video.mp4" required>
+            <input id="direct-title-input" type="text" placeholder="タイトル（任意）">
+            <label class="checkbox-inline">
+              <input id="direct-is-short" type="checkbox">
+              <span>ショート扱い</span>
+            </label>
+            <button class="btn btn-primary" type="submit">追加して再生</button>
+          </form>
+        </div>
+
+        <div class="content-section">
+          <div class="section-header">
+            <h3>登録済みローカル・直接動画</h3>
+            <span id="local-list-count" class="muted">0本</span>
+          </div>
+          <div id="local-grid" class="video-grid"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 動画追加モーダル -->
+  <div id="add-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="add-modal-title">動画を追加</h2>
+        <button id="add-modal-close" class="icon-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-tabs" role="tablist">
+        <button class="modal-tab active" data-tab="url" type="button">URL / 動画ID</button>
+        <button class="modal-tab" data-tab="file" type="button">ローカル動画ファイル</button>
+      </div>
+      <div class="modal-body">
+        <!-- URLタブ -->
+        <div id="add-tab-url" class="modal-tab-panel">
+          <label class="field-label" for="add-url-input">YouTube URL・Shorts URL・11文字動画ID・またはMP4等の直接URL</label>
+          <input id="add-url-input" class="field-input" type="text" placeholder="例: https://www.youtube.com/watch?v=... / https://youtube.com/shorts/... / https://.../video.mp4">
+          <div id="add-url-preview" class="parse-preview hidden"></div>
+
+          <label class="field-label" for="add-title-input">タイトル（空欄なら自動取得 / ファイル名）</label>
+          <input id="add-title-input" class="field-input" type="text" placeholder="任意でタイトルを入力">
+
+          <label class="checkbox-field">
+            <input id="add-is-short-checkbox" type="checkbox">
+            <span>ショート動画（9:16縦表示）として追加する</span>
+          </label>
+
+          <div class="modal-action-grid">
+            <button id="add-action-play" class="btn btn-primary" type="button">▶ 今すぐ再生</button>
+            <button id="add-action-queue" class="btn btn-secondary" type="button">＋ キューに追加</button>
+            <button id="add-action-next" class="btn btn-secondary" type="button">⏭ 次に再生</button>
+            <button id="add-action-save" class="btn btn-ghost" type="button">ライブラリ保存のみ</button>
+          </div>
+        </div>
+
+        <!-- ファイルタブ -->
+        <div id="add-tab-file" class="modal-tab-panel hidden">
+          <label class="field-label">追加後の動作</label>
+          <div class="radio-row">
+            <label><input type="radio" name="modal-file-action" value="play" checked> 今すぐ再生</label>
+            <label><input type="radio" name="modal-file-action" value="queue"> キューに追加</label>
+            <label><input type="radio" name="modal-file-action" value="save"> ライブラリ保存のみ</label>
+          </div>
+          <div id="modal-dropzone" class="dropzone dropzone-compact" tabindex="0" role="button">
+            <input id="modal-file-input" type="file" accept="video/*" multiple hidden>
+            <div class="dropzone-icon">📁</div>
+            <div class="dropzone-title">動画ファイルを選択、またはドロップ</div>
+            <div class="dropzone-desc">ブラウザ内だけで安全に再生されます（アップロード不要）</div>
+          </div>
+          <p class="field-hint">※ローカル動画ファイルの再生URL（blob:）は仕様上リロード後に保持されないため、再読み込み時は再度ファイルを選択してください。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定モーダル -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-header">
+        <h2 id="settings-modal-title">設定・データ管理</h2>
+        <button id="settings-modal-close" class="icon-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+      <div class="modal-body settings-body">
+        <div class="settings-section">
+          <h3>YouTube Data API v3 検索設定（任意）</h3>
+          <p class="field-hint">APIキーを設定すると、ヘッダー検索欄からYouTube上の動画・ショートを直接検索できます。キーはこのブラウザの <code>localStorage</code> にのみ保存されます。</p>
+          <div class="api-key-row">
+            <input id="settings-api-key" class="field-input" type="password" placeholder="AIza...">
+            <button id="settings-api-toggle" class="btn btn-secondary btn-sm" type="button">表示</button>
+            <button id="settings-api-test" class="btn btn-secondary btn-sm" type="button">接続テスト</button>
+            <button id="settings-api-clear" class="btn btn-ghost btn-sm" type="button">消去</button>
+          </div>
+          <div id="settings-api-result" class="api-test-result hidden"></div>
+        </div>
+
+        <div class="settings-section">
+          <h3>YouTube埋め込み設定</h3>
+          <label class="field-label" for="settings-embed-host">埋め込みホスト</label>
+          <select id="settings-embed-host" class="field-input">
+            <option value="https://www.youtube-nocookie.com">youtube-nocookie.com（プライバシー強化・推奨）</option>
+            <option value="https://www.youtube.com">youtube.com（標準）</option>
+          </select>
+          <p class="field-hint">※学校や職場などのネットワーク側でYouTubeドメイン自体が遮断されている場合、この設定を変更しても再生できません。その場合は「ローカル・MP4」機能をご利用ください。</p>
+        </div>
+
+        <div class="settings-section">
+          <h3>再生オプション</h3>
+          <label class="checkbox-field">
+            <input id="settings-autoplay" type="checkbox">
+            <span>動画終了時にキューの次の動画を自動で再生する</span>
+          </label>
+          <label class="checkbox-field">
+            <input id="settings-shorts-autoadvance" type="checkbox">
+            <span>ショート動画の終了時に次のショートへ自動で進む（オフ時はループ再生）</span>
+          </label>
+        </div>
+
+        <div class="settings-section">
+          <h3>データ管理（バックアップ / 復元）</h3>
+          <div class="settings-btn-row">
+            <button id="settings-export-btn" class="btn btn-secondary btn-sm" type="button">JSONエクスポート</button>
+            <label class="btn btn-secondary btn-sm file-btn-label">
+              JSONインポート
+              <input id="settings-import-input" type="file" accept="application/json,.json" hidden>
+            </label>
+            <button id="settings-restore-samples-btn" class="btn btn-secondary btn-sm" type="button">サンプル動画を復元</button>
+            <button id="settings-reset-btn" class="btn btn-danger-ghost btn-sm" type="button">全データ初期化</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="settings-save-btn" class="btn btn-primary" type="button">保存して閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
